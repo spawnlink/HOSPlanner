@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HOS Route Planner</title>
+    
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Load React and ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Load Babel for JSX Compilation in the Browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <style>
+        /* Custom scrollbar styling for better UI */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        body { margin: 0; padding: 0; overflow: hidden; }
+    </style>
+</head>
+<body>
+    <!-- React Mount Point -->
+    <div id="root"></div>
+
+    <!-- React Application Logic -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- INLINE SVG ICONS (Replaces lucide-react for standalone HTML) ---
+        const Clock = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>);
+        const Plus = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>);
+        const Trash2 = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>);
+        const MapPin = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>);
+        const Truck = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>);
+        const AlertTriangle = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>);
+        const Download = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>);
+        const Zap = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>);
+        const Play = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><polygon points="5 3 19 12 5 21 5 3"/></svg>);
+        const ChevronDown = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><polyline points="6 9 12 15 18 9"/></svg>);
+        const Edit3 = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>);
+        const Upload = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>);
+        const Info = ({ className = '', ...props }) => (<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`lucide ${className}`} {...props}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>);
+
+        // --- MAP AND HOS LOGIC ---
+        const LEAFLET_CSS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+        const LEAFLET_JS = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+
+        // Helper to get local time in datetime-local format, defaulting to Midnight
+        const getMidnightISOString = (date = new Date()) => {
+            const d = new Date(date);
+            d.setHours(0, 0, 0, 0);
+            const tzoffset = d.getTimezoneOffset() * 60000;
+            return (new Date(d.getTime() - tzoffset)).toISOString().slice(0, 16);
+        };
+
+        // Custom Formatters: 3-letter day, mm/dd, hh:mm A/P
+        const getDayDateStr = (dateInput) => {
+            if (!dateInput) return '';
+            const d = new Date(dateInput);
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const day = days[d.getDay()];
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${day}, ${mm}/${dd}`;
+        };
+
+        const getTimeStr = (dateInput) => {
+            if (!dateInput) return '';
+            const d = new Date(dateInput);
+            let hh = d.getHours();
+            const min = String(d.getMinutes()).padStart(2, '0');
+            const ampm = hh >= 12 ? 'PM' : 'AM';
+            hh = hh % 12;
+            if (hh === 0) hh = 12; // Handle midnight/noon
+            const hhStr = String(hh).padStart(2, '0');
+            return `${hhStr}:${min} ${ampm}`;
+        };
+
+        const formatTimeStr = (dateInput) => {
+            if (!dateInput) return '';
+            return `${getDayDateStr(dateInput)}, ${getTimeStr(dateInput)}`;
+        };
+
+        // Road path interpolator to plot along the route geometry instead of "as the crow flies"
+        const interpolateAlongLine = (coords, fraction) => {
+            if (!coords || coords.length === 0) return null;
+            if (coords.length === 1) return [coords[0][1], coords[0][0]]; 
+            if (fraction <= 0) return [coords[0][1], coords[0][0]];
+            if (fraction >= 1) return [coords[coords.length - 1][1], coords[coords.length - 1][0]];
+
+            let totalDist = 0;
+            let segments = [];
+            for (let i = 0; i < coords.length - 1; i++) {
+                let dx = coords[i+1][0] - coords[i][0];
+                let dy = coords[i+1][1] - coords[i][1];
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                segments.push(dist);
+                totalDist += dist;
+            }
+
+            let targetDist = totalDist * fraction;
+            let currentDist = 0;
+
+            for (let i = 0; i < segments.length; i++) {
+                if (currentDist + segments[i] >= targetDist) {
+                    let segmentFraction = segments[i] === 0 ? 0 : (targetDist - currentDist) / segments[i];
+                    let lon = coords[i][0] + (coords[i+1][0] - coords[i][0]) * segmentFraction;
+                    let lat = coords[i][1] + (coords[i+1][1] - coords[i][1]) * segmentFraction;
+                    return [lat, lon];
+                }
+                currentDist += segments[i];
+            }
+            return [coords[coords.length - 1][1], coords[coords.length - 1][0]];
+        };
+
+        function App() {
+            const [leafletLoaded, setLeafletLoaded] = useState(false);
+            
+            // Initial Clocks & Settings
+            const [startTime, setStartTime] = useState(getMidnightISOString(new Date()));
+            const [initialClocks, setInitialClocks] = useState({ d11: 11, s14: 14, c70: 70 });
+            const [autoOptimize, setAutoOptimize] = useState(true);
+
+            // Stops State 
+            const [stops, setStops] = useState([
+                { id: 1, location: 'Chicago, IL', lat: 41.8781, lon: -87.6298, resolvedLocation: 'Chicago, IL', action: 'pickup', dockTime: 2, scheduleType: 'window', windowStart: '', windowEnd: '', autoSnapWindow: true, apptTime: '', breakDuration: 0, breakPlacement: 'before_driving', isExpanded: true },
+                { id: 2, location: 'Indianapolis, IN', lat: null, lon: null, resolvedLocation: '', action: 'delivery', dockTime: 2, scheduleType: 'window', windowStart: '', windowEnd: '', autoSnapWindow: true, apptTime: '', breakDuration: 0, breakPlacement: 'before_driving', isExpanded: true }
+            ]);
+
+            // Calculation states
+            const [routeData, setRouteData] = useState(null);
+            const [calculatedStops, setCalculatedStops] = useState([]);
+            const [timeline, setTimeline] = useState([]);
+            const [tripSummary, setTripSummary] = useState(null);
+            const [isRouting, setIsRouting] = useState(false);
+
+            // Map refs
+            const mapRef = useRef(null);
+            const mapInstance = useRef(null);
+            const polylineInstance = useRef(null);
+            const markersRef = useRef([]);
+            const lastCoordsKeyRef = useRef('');
+
+            // 1. Load Leaflet dynamically
+            useEffect(() => {
+                if (!document.getElementById('leaflet-css')) {
+                    const link = document.createElement('link');
+                    link.id = 'leaflet-css';
+                    link.rel = 'stylesheet';
+                    link.href = LEAFLET_CSS;
+                    document.head.appendChild(link);
+                }
+                if (!document.getElementById('leaflet-js')) {
+                    const script = document.createElement('script');
+                    script.id = 'leaflet-js';
+                    script.src = LEAFLET_JS;
+                    script.async = true;
+                    script.onload = () => setLeafletLoaded(true);
+                    document.head.appendChild(script);
+                } else {
+                    setLeafletLoaded(true);
+                }
+            }, []);
+
+            // 2. Initialize Map
+            useEffect(() => {
+                if (leafletLoaded && mapRef.current && !mapInstance.current) {
+                    mapInstance.current = window.L.map(mapRef.current).setView([39.8283, -98.5795], 4);
+                    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap'
+                    }).addTo(mapInstance.current);
+                }
+            }, [leafletLoaded]);
+
+            // 3. Fetch Routing Data when valid coordinates change (Now pulling detailed steps)
+            useEffect(() => {
+                const fetchRoute = async () => {
+                    const validStops = stops.filter(s => s.lat && s.lon);
+                    if (validStops.length < 2) {
+                        setRouteData(null);
+                        return;
+                    }
+                    const coordsStr = validStops.map(s => `${s.lon},${s.lat}`).join(';');
+                    try {
+                        setIsRouting(true);
+                        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson&steps=true`);
+                        const data = await res.json();
+                        if (data.code === 'Ok') {
+                            setRouteData({
+                                distances: data.routes[0].legs.map(l => l.distance),
+                                durations: data.routes[0].legs.map(l => l.duration),
+                                geometry: data.routes[0].geometry,
+                                legs: data.routes[0].legs
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Routing error", e);
+                    } finally {
+                        setIsRouting(false);
+                    }
+                };
+
+                const coordsKey = stops.filter(s => s.lat && s.lon).map(s => `${s.lat},${s.lon}`).join('|');
+                if (coordsKey !== lastCoordsKeyRef.current) {
+                    lastCoordsKeyRef.current = coordsKey;
+                    fetchRoute();
+                }
+            }, [stops]);
+
+            // Interactivity: Handle Map Pin Clicks
+            const handlePinClick = (index) => {
+                setStops(prevStops => prevStops.map((s, i) => 
+                    i === index ? { ...s, isExpanded: true } : s
+                ));
+
+                setTimeout(() => {
+                    const stopCard = document.getElementById(`stop-card-${index}`);
+                    if (stopCard) stopCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+                    const timelineEvent = document.getElementById(`timeline-stop-${index}`);
+                    if (timelineEvent) {
+                        timelineEvent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        timelineEvent.classList.add('bg-blue-100');
+                        setTimeout(() => { timelineEvent.classList.remove('bg-blue-100'); }, 1500);
+                    }
+                }, 150);
+            };
+
+            // Interactivity: Handle Timeline Event Clicks (Zoom Map)
+            const handleTimelineClick = (eventData) => {
+                if (!mapInstance.current || !leafletLoaded) return;
+
+                if (eventData.type === 'transit_chunk' && eventData.startCoord && eventData.endCoord) {
+                    // It's a drive chunk spanning a distance. Fit bounds to start and end point.
+                    const bounds = window.L.latLngBounds([eventData.startCoord, eventData.endCoord]);
+                    if (bounds.isValid()) {
+                        // MaxZoom ensures we don't zoom into the molecular level on very short drives
+                        mapInstance.current.flyToBounds(bounds, { padding: [50, 50], maxZoom: 10, duration: 1.5 });
+                    }
+                } else if (eventData.coord) {
+                    // It's a static event (dock, break, stop, violation). Fly directly to it.
+                    mapInstance.current.flyTo(eventData.coord, 12, { duration: 1.5 });
+                }
+            };
+
+            // 4. Update Map Visualization & Bind Clicks
+            useEffect(() => {
+                if (!mapInstance.current || !leafletLoaded) return;
+                
+                if (polylineInstance.current) mapInstance.current.removeLayer(polylineInstance.current);
+                markersRef.current.forEach(m => mapInstance.current.removeLayer(m));
+                markersRef.current = [];
+
+                // 4A. Draw the route line
+                if (routeData && routeData.geometry) {
+                    polylineInstance.current = window.L.geoJSON(routeData.geometry, { style: { color: '#3b82f6', weight: 4, opacity: 0.8 } }).addTo(mapInstance.current);
+                    mapInstance.current.fitBounds(polylineInstance.current.getBounds(), { padding: [40, 40] });
+                }
+
+                // 4B. Draw Event Markers (Breaks and Violations)
+                timeline.forEach(event => {
+                    if (event.coord && (event.type === 'break' || event.type === 'violation')) {
+                        const isViolation = event.type === 'violation';
+                        const isManualBreak = event.type === 'break' && event.isManual;
+                        
+                        // Color Code Logic
+                        let color;
+                        if (isViolation) color = '#dc2626'; // Red
+                        else if (isManualBreak) color = '#8b5cf6'; // Purple for Manual
+                        else color = '#f97316'; // Orange for Auto/Forced Breaks
+                        
+                        const size = isViolation ? 16 : 14;
+                        const innerHtml = isViolation ? `<div style="background-color: white; width: 4px; height: 4px; border-radius: 50%;"></div>` : '';
+                        const labelText = isViolation ? 'Forced Stop' : (isManualBreak ? 'Manual Break' : 'Auto Break');
+                        
+                        const marker = window.L.marker(event.coord, {
+                            icon: window.L.divIcon({
+                                className: 'bg-transparent border-0',
+                                html: `<div style="background-color: ${color}; width: ${size}px; height: ${size}px; border-radius: 50%; border: 2px solid white; box-shadow: 0 1px 3px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 500;">${innerHtml}</div>`,
+                                iconSize: [size, size],
+                                iconAnchor: [size/2, size/2]
+                            })
+                        }).bindTooltip(`<b>${labelText}:</b> ${event.msg || event.baseMsg}<br/><span class="text-xs text-gray-500">${formatTimeStr(event.time || event.startTime)}</span>`, { direction: 'top' })
+                        .addTo(mapInstance.current);
+                        
+                        markersRef.current.push(marker);
+                    }
+                });
+
+                // 4C. Draw the Stops (Numbered Blue Pins)
+                stops.forEach((stop, i) => {
+                    if (stop.lat && stop.lon) {
+                        const marker = window.L.marker([stop.lat, stop.lon], {
+                            icon: window.L.divIcon({
+                                className: 'bg-transparent border-0',
+                                html: `<div style="background-color: #2563eb; width: 24px; height: 24px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; color: white; font-size: 11px; font-weight: bold; z-index: 1000;">${i+1}</div>`,
+                                iconSize: [24, 24],
+                                iconAnchor: [12, 12]
+                            })
+                        })
+                        .bindTooltip(`<b>Stop ${i+1}:</b> ${stop.resolvedLocation}`, { permanent: false, direction: 'top' })
+                        .addTo(mapInstance.current);
+                        
+                        marker.on('click', () => handlePinClick(i));
+                        markersRef.current.push(marker);
+                    }
+                });
+
+                const valid = stops.filter(s=>s.lat);
+                if (valid.length === 1 && !routeData) {
+                    mapInstance.current.setView([valid[0].lat, valid[0].lon], 9);
+                }
+
+            }, [routeData, stops, timeline, leafletLoaded]);
+
+
+            // 5. Core Engine: Calculate HOS & Timeline
+            const runHOSCalculation = () => {
+                const validStops = stops.filter(s => s.lat && s.lon);
+                if (validStops.length === 0) {
+                    alert("Please set valid locations for your stops before running HOS.");
+                    return;
+                }
+
+                let current = new Date(startTime);
+                let d11 = Number(initialClocks.d11);
+                let s14 = Number(initialClocks.s14);
+                let c70 = Number(initialClocks.c70);
+                let activeSplit = null; 
+                let isLoaded = false; 
+                let consecutiveDrive = 0; 
+                let pendingBreak = null; 
+                
+                const newCalculatedStops = stops.map(s => ({ ...s, calculated: null }));
+                const events = [];
+
+                const addHours = (d, h) => new Date(d.getTime() + h * 3600000);
+
+                const capDriveToShift = () => {
+                    d11 = Math.min(d11, s14);
+                };
+
+                const applyBreakLogic = (hours, typeDesc, customMsg = null, waitHoursOpt = null, causedLateness = false, locationCoord = null, isManual = false) => {
+                    let bStart = new Date(current);
+                    current = addHours(current, hours);
+                    let isShort = hours >= 2 && hours < 7;
+                    let isLong = hours >= 7 && hours < 10;
+
+                    if (hours >= 0.5) consecutiveDrive = 0; 
+                    let baseMsg = customMsg || `Manual Break: ${hours.toFixed(1)}h ${typeDesc}`;
+                    
+                    let breakEvent = { 
+                        type: 'break', 
+                        startTime: bStart, 
+                        endTime: new Date(current), 
+                        waitHoursOpt: waitHoursOpt, 
+                        baseMsg: baseMsg, 
+                        typeDesc: typeDesc,
+                        hours: hours,
+                        causedLateness: causedLateness,
+                        coord: locationCoord, 
+                        isManual: isManual,
+                        suffix: ''
+                    };
+
+                    if (hours >= 10 && hours < 34) {
+                        d11 = 11.0; s14 = 14.0;
+                        activeSplit = null;
+                        breakEvent.suffix = `(Clocks Reset)`;
+                        breakEvent.msg = `${baseMsg} ${breakEvent.suffix}`;
+                        events.push(breakEvent);
+                    } else if (hours >= 34) {
+                        d11 = 11.0; s14 = 14.0; c70 = 70.0;
+                        activeSplit = null;
+                        breakEvent.suffix = `(All Clocks Reset)`;
+                        breakEvent.msg = `${baseMsg} ${breakEvent.suffix}`;
+                        events.push(breakEvent);
+                    } else if (isShort || isLong) {
+                        breakEvent.suffix = `(14h Paused)`;
+                        breakEvent.msg = `${baseMsg} ${breakEvent.suffix}`;
+                        events.push(breakEvent);
+                        
+                        if (activeSplit) {
+                            if ((isShort && activeSplit.type === 'long') || (isLong && activeSplit.type === 'short')) {
+                                d11 = 11.0; s14 = 14.0;
+                                events.push({ type: 'break_end', msg: `Split Pair (${activeSplit.hours.toFixed(1)}h + ${hours.toFixed(1)}h) Completed. Clocks Restored.`, time: new Date(current), clocks: {d11, s14, c70}, isManual: isManual, coord: locationCoord });
+                                activeSplit = { type: isShort ? 'short' : 'long', hours: hours }; 
+                            } else {
+                                activeSplit = { type: isShort ? 'short' : 'long', hours: hours };
+                            }
+                        } else {
+                            activeSplit = { type: isShort ? 'short' : 'long', hours: hours };
+                        }
+                    } else {
+                        s14 -= hours; 
+                        breakEvent.suffix = `(Burns 14h, Preserves 70h)`;
+                        breakEvent.msg = `${baseMsg} ${breakEvent.suffix}`;
+                        events.push(breakEvent);
+                    }
+                    capDriveToShift();
+                    breakEvent.clocks = { d11, s14, c70 }; 
+                };
+
+                let validIndex = 0;
+                for (let i = 0; i < newCalculatedStops.length; i++) {
+                    const stop = newCalculatedStops[i];
+                    if (!stop.lat || !stop.lon) continue;
+
+                    let stopCoord = [stop.lat, stop.lon]; 
+
+                    // Transit Section
+                    if (validIndex > 0) {
+                        if (!routeData || !routeData.durations || typeof routeData.durations[validIndex - 1] === 'undefined') {
+                            alert(`The route path to Stop ${i + 1} (${stop.resolvedLocation}) is missing or still calculating. Please wait a moment and try running again.`);
+                            return;
+                        }
+
+                        let totalDriveHours = routeData.durations[validIndex - 1] / 3600;
+                        let totalDriveMiles = routeData.distances[validIndex - 1] * 0.000621371;
+                        let statusTag = isLoaded ? '[Loaded]' : '[Empty]';
+                        
+                        let startStop = validStops[validIndex - 1];
+                        let driveHours = totalDriveHours;
+                        let isFirstChunk = true;
+
+                        // Extract all coordinates for this specific leg so we can plot "on the road" breaks accurately
+                        let legData = routeData.legs[validIndex - 1];
+                        let legCoords = [];
+                        if (legData && legData.steps) {
+                            legData.steps.forEach(step => {
+                                if (step.geometry && step.geometry.coordinates) {
+                                    legCoords.push(...step.geometry.coordinates);
+                                }
+                            });
+                        }
+
+                        // Interpolator to find the exact map point based on how much driving we've done
+                        let getEstCoord = () => {
+                            let fraction = totalDriveHours > 0 ? (totalDriveHours - driveHours) / totalDriveHours : 0;
+                            if (legCoords.length > 0) {
+                                return interpolateAlongLine(legCoords, fraction);
+                            } else {
+                                // Fallback straight line if steps are missing
+                                let estLat = startStop.lat + (stop.lat - startStop.lat) * fraction;
+                                let estLon = startStop.lon + (stop.lon - startStop.lon) * fraction;
+                                return [estLat, estLon];
+                            }
+                        };
+
+                        while (driveHours > 0) {
+                            capDriveToShift();
+                            let availableDriveBefore30 = 8.0 - consecutiveDrive;
+                            let availableDrive = Math.min(d11, s14, c70, availableDriveBefore30);
+                            
+                            if (availableDrive <= 0) {
+                                let violationCoord = getEstCoord();
+                                if (c70 <= 0) {
+                                    events.push({ type: 'violation', msg: 'Out of hours on the road! 70h Cycle Limit Reached', time: new Date(current), coord: violationCoord });
+                                    applyBreakLogic(34, 'Cycle Reset', 'Forced 34h Reset on the way', null, false, violationCoord, false);
+                                } else if (d11 <= 0 || s14 <= 0) {
+                                    if (activeSplit) {
+                                        let requiredHours = activeSplit.type === 'short' 
+                                            ? Math.max(7, 10 - activeSplit.hours) 
+                                            : Math.max(2, 10 - activeSplit.hours);
+                                        
+                                        events.push({ type: 'violation', msg: 'Out of hours on the road! 11h/14h Limit Reached', time: new Date(current), coord: violationCoord });
+                                        applyBreakLogic(requiredHours, 'Paired Split', `Forced ${requiredHours.toFixed(1)}h Paired Break on the way`, null, false, violationCoord, false);
+                                    } else {
+                                        events.push({ type: 'violation', msg: 'Out of hours on the road! 11h/14h Limit Reached', time: new Date(current), coord: violationCoord });
+                                        applyBreakLogic(10, 'Full Break', 'Forced 10h Full Break on the way', null, false, violationCoord, false);
+                                    }
+                                } else if (availableDriveBefore30 <= 0) {
+                                    events.push({ type: 'violation', msg: '8h Consecutive Drive Rule Limit Reached', time: new Date(current), coord: violationCoord });
+                                    let bStart = new Date(current);
+                                    current = addHours(current, 0.5);
+                                    s14 -= 0.5; 
+                                    consecutiveDrive = 0;
+                                    capDriveToShift();
+                                    events.push({ type: 'break', msg: 'Forced 30-Min Break Complete', startTime: bStart, endTime: new Date(current), clocks: {d11, s14, c70}, coord: violationCoord, isManual: false });
+                                }
+                            } else {
+                                let chunk = Math.min(driveHours, availableDrive);
+                                let chunkStartCoord = getEstCoord();
+                                let chunkStart = new Date(current);
+                                
+                                driveHours -= chunk;
+                                current = addHours(current, chunk);
+                                
+                                let chunkEndCoord = getEstCoord();
+                                
+                                d11 -= chunk; 
+                                s14 -= chunk; 
+                                c70 -= chunk;
+                                consecutiveDrive += chunk;
+                                capDriveToShift();
+                                
+                                let chunkMiles = (chunk / totalDriveHours) * totalDriveMiles;
+
+                                events.push({ 
+                                    type: 'transit_chunk', 
+                                    name: isFirstChunk ? `Drive to ${stop.resolvedLocation} ${statusTag}` : `Resume driving to ${stop.resolvedLocation} ${statusTag}`, 
+                                    hours: chunk, 
+                                    miles: chunkMiles,
+                                    startTime: chunkStart,
+                                    endTime: new Date(current),
+                                    clocks: {d11, s14, c70},
+                                    startCoord: chunkStartCoord,
+                                    endCoord: chunkEndCoord
+                                });
+                                
+                                isFirstChunk = false;
+                            }
+                        }
+
+                        if (pendingBreak) {
+                            let deadline = stop.scheduleType === 'exact' ? stop.apptTime : stop.windowEnd;
+                            let isManualLate = false;
+                            if (deadline) {
+                                let dockStart = new Date(current.getTime() + pendingBreak.hours * 3600000);
+                                if (dockStart > new Date(deadline)) isManualLate = true;
+                            }
+                            applyBreakLogic(pendingBreak.hours, pendingBreak.typeDesc, `Arrived at Dest area. Taking planned ${pendingBreak.hours.toFixed(1)}h break.`, null, isManualLate, stopCoord, true);
+                            pendingBreak = null;
+                        }
+                    }
+
+                    const arrival = new Date(current);
+                    events.push({ type: 'arrive', stopIndex: i, location: stop.resolvedLocation, time: new Date(current), clocks: {d11, s14, c70}, coord: stopCoord });
+
+                    let waitHours = 0;
+                    let targetTime = null;
+
+                    if (stop.scheduleType === 'exact' && stop.apptTime) {
+                        targetTime = new Date(stop.apptTime);
+                    } else if (stop.scheduleType === 'window' && stop.windowStart) {
+                        targetTime = new Date(stop.windowStart);
+                    }
+
+                    if (targetTime && targetTime > current) {
+                        waitHours = (targetTime - current) / 3600000;
+                        let waitStart = new Date(current);
+                        
+                        if (autoOptimize && waitHours >= 2) {
+                            let desc = '';
+                            if (waitHours >= 34) desc = 'Cycle Reset';
+                            else if (waitHours >= 10) desc = 'Full Break';
+                            else if (waitHours >= 7) desc = 'Sleeper Split';
+                            else if (waitHours >= 2) desc = 'Off-Duty Split';
+
+                            applyBreakLogic(waitHours, desc, `Auto-Optimized Wait`, waitHours, false, stopCoord, false);
+                        } else {
+                            current = addHours(current, waitHours);
+                            s14 -= waitHours;
+                            c70 -= waitHours; 
+                            if (waitHours >= 0.5) consecutiveDrive = 0; 
+                            capDriveToShift();
+                            events.push({ type: 'wait', msg: `Waiting at Facility (${waitHours.toFixed(1)}h)`, baseMsg: 'Waiting at Facility', waitHours: waitHours, startTime: waitStart, endTime: new Date(current), clocks: {d11, s14, c70}, coord: stopCoord });
+                        }
+                    }
+
+                    let dockHours = stop.dockTime || 0;
+                    let dockStart = new Date(current);
+                    current = addHours(current, dockHours);
+                    s14 -= dockHours;
+                    c70 -= dockHours;
+                    if (dockHours >= 0.5) consecutiveDrive = 0;
+                    capDriveToShift();
+                    
+                    let dockMsg = `Dock Action (${dockHours.toFixed(1)}h) -> Maintained Status`;
+                    if (stop.action === 'pickup') {
+                        isLoaded = true;
+                        dockMsg = `Dock / Live Load (${dockHours.toFixed(1)}h) -> Truck Loaded`;
+                    } else if (stop.action === 'delivery') {
+                        isLoaded = false;
+                        dockMsg = `Dock / Unload (${dockHours.toFixed(1)}h) -> Truck Emptied`;
+                    }
+                    events.push({ type: 'dock', msg: dockMsg, startTime: dockStart, endTime: new Date(current), clocks: {d11, s14, c70}, coord: stopCoord });
+
+                    const departure = new Date(current);
+
+                    // Manual Break Logic via the "Between Stops" break selector
+                    if (stop.breakDuration > 0) {
+                        let h = stop.breakDuration;
+                        let placement = stop.breakPlacement || 'before_driving';
+
+                        let typeDesc = 'Off-Duty';
+                        if (h >= 34) typeDesc = 'Cycle Reset';
+                        else if (h >= 10) typeDesc = 'Full Break';
+                        else if (h >= 7) typeDesc = 'Sleeper Split';
+                        else if (h >= 2) typeDesc = 'Off-Duty Split';
+
+                        if (placement === 'before_driving' || i === newCalculatedStops.length - 1) {
+                            let isManualLate = false;
+                            if (i < newCalculatedStops.length - 1 && routeData && routeData.durations[i]) {
+                                let nextStop = newCalculatedStops[i+1];
+                                let deadline = nextStop.scheduleType === 'exact' ? nextStop.apptTime : nextStop.windowEnd;
+                                if (deadline) {
+                                    let driveH = routeData.durations[i] / 3600;
+                                    let eta = new Date(current.getTime() + (h + driveH) * 3600000);
+                                    if (eta > new Date(deadline)) isManualLate = true;
+                                }
+                            }
+                            applyBreakLogic(h, typeDesc, null, null, isManualLate, stopCoord, true);
+                        } else {
+                            pendingBreak = { hours: h, typeDesc: typeDesc }; 
+                        }
+                    }
+
+                    stop.calculated = {
+                        arrival,
+                        departure,
+                        d11, s14, c70
+                    };
+
+                    validIndex++;
+                }
+
+                setCalculatedStops(newCalculatedStops);
+                setTimeline(events);
+
+                // Generate Trip Summary Narrative
+                let sDateObj = new Date(startTime);
+                let eDateObj = new Date(current);
+                let narrativeParts = [];
+
+                narrativeParts.push(`The shift begins on ${formatTimeStr(sDateObj)}.`);
+
+                validStops.forEach((stop, idx) => {
+                    const locName = stop.resolvedLocation || stop.location;
+                    let actDesc = "perform a dock action";
+                    if (stop.action === 'pickup') actDesc = "pick up a load";
+                    if (stop.action === 'delivery') actDesc = "deliver their load";
+                    
+                    if (idx === 0) {
+                        narrativeParts.push(`Starting at ${locName}, the driver will ${actDesc}.`);
+                    } else if (idx === validStops.length - 1) {
+                        narrativeParts.push(`Finally, the driver proceeds to ${locName} to ${actDesc}.`);
+                    } else {
+                        narrativeParts.push(`Next, they travel to ${locName} to ${actDesc}.`);
+                    }
+
+                    if (stop.breakDuration > 0) {
+                        let bPlace = stop.breakPlacement === 'before_driving' ? 'before continuing the journey' : 'upon arrival at the next area';
+                        if (idx === validStops.length - 1) bPlace = 'at the end of the shift';
+                        narrativeParts.push(`A ${stop.breakDuration} hour break is scheduled ${bPlace}.`);
+                    }
+                });
+
+                narrativeParts.push(`The itinerary is projected to conclude around ${formatTimeStr(eDateObj)}.`);
+
+                let narrative = narrativeParts.join(' ');
+                let docks = validStops.map(s => ({ location: s.resolvedLocation || s.location, action: s.action, dockTime: s.dockTime }));
+                setTripSummary({ docks, narrative });
+
+                // Auto-Collapse all stops in the left panel to provide a clean overview
+                setStops(prevStops => prevStops.map(s => ({ ...s, isExpanded: false })));
+            };
+
+            // Geocoder Handler - Strictly Enforces City, State format
+            const handleGeocode = async (index) => {
+                const locStr = stops[index].location;
+                if (!locStr) return;
+                
+                const parts = locStr.split(',');
+                if (parts.length < 2) {
+                    alert("Please enter the location strictly in 'City, State' format (e.g., 'Dallas, TX'). Street addresses are not accepted.");
+                    return;
+                }
+
+                const city = parts[0].trim();
+                const state = parts[1].trim();
+
+                const newStops = [...stops];
+                newStops[index].isSearching = true;
+                setStops(newStops);
+                
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&city=${encodeURIComponent(city)}&state=${encodeURIComponent(state)}&country=USA`);
+                    const data = await res.json();
+                    const updatedStops = [...stops];
+                    
+                    if (data && data.length > 0) {
+                        updatedStops[index].lat = parseFloat(data[0].lat);
+                        updatedStops[index].lon = parseFloat(data[0].lon);
+                        updatedStops[index].resolvedLocation = `${city}, ${state}`.toUpperCase();
+                    } else {
+                        alert(`Could not locate the city "${city}, ${state}". Please check your spelling.`);
+                    }
+                    updatedStops[index].isSearching = false;
+                    setStops(updatedStops);
+                } catch (e) {
+                    console.error(e);
+                    const updatedStops = [...stops];
+                    updatedStops[index].isSearching = false;
+                    setStops(updatedStops);
+                }
+            };
+
+            const cascadeToNextStop = (updatedStops, currentIndex) => {
+                const currentStop = updatedStops[currentIndex];
+                if (currentIndex + 1 < updatedStops.length) {
+                    const nextStop = updatedStops[currentIndex + 1];
+                    if (currentStop.windowEnd) {
+                        nextStop.windowStart = currentStop.windowEnd;
+                        nextStop.apptTime = currentStop.windowEnd;
+                        if (nextStop.autoSnapWindow && nextStop.dockTime) {
+                            const start = new Date(currentStop.windowEnd);
+                            const end = new Date(start.getTime() + nextStop.dockTime * 3600000);
+                            const tzoffset = end.getTimezoneOffset() * 60000;
+                            nextStop.windowEnd = (new Date(end.getTime() - tzoffset)).toISOString().slice(0, 16);
+                        }
+                    }
+                }
+                return updatedStops;
+            };
+
+            const handleWindowStartChange = (index, value) => {
+                let newStops = [...stops];
+                newStops[index].windowStart = value;
+                newStops[index].apptTime = value; 
+                
+                if (value && newStops[index].autoSnapWindow && newStops[index].dockTime) {
+                    const start = new Date(value);
+                    const end = new Date(start.getTime() + newStops[index].dockTime * 3600000);
+                    const tzoffset = end.getTimezoneOffset() * 60000;
+                    newStops[index].windowEnd = (new Date(end.getTime() - tzoffset)).toISOString().slice(0, 16);
+                }
+                
+                newStops = cascadeToNextStop(newStops, index);
+                setStops(newStops);
+            };
+
+            const handleWindowEndChange = (index, value) => {
+                let newStops = [...stops];
+                newStops[index].windowEnd = value;
+                newStops[index].autoSnapWindow = false; 
+                
+                newStops = cascadeToNextStop(newStops, index);
+                setStops(newStops);
+            };
+
+            const handleApptTimeChange = (index, value) => {
+                let newStops = [...stops];
+                newStops[index].apptTime = value;
+                newStops[index].windowStart = value; 
+                
+                if (value && newStops[index].dockTime) {
+                    const start = new Date(value);
+                    const end = new Date(start.getTime() + newStops[index].dockTime * 3600000);
+                    const tzoffset = end.getTimezoneOffset() * 60000;
+                    newStops[index].windowEnd = (new Date(end.getTime() - tzoffset)).toISOString().slice(0, 16);
+                }
+                
+                newStops = cascadeToNextStop(newStops, index);
+                setStops(newStops);
+            };
+
+            const handleDockTimeChange = (index, val) => {
+                const dockTime = parseFloat(val) || 0;
+                let newStops = [...stops];
+                newStops[index].dockTime = dockTime;
+                
+                if (newStops[index].autoSnapWindow && newStops[index].windowStart) {
+                    const start = new Date(newStops[index].windowStart);
+                    const end = new Date(start.getTime() + dockTime * 3600000);
+                    const tzoffset = end.getTimezoneOffset() * 60000;
+                    newStops[index].windowEnd = (new Date(end.getTime() - tzoffset)).toISOString().slice(0, 16);
+                }
+
+                newStops = cascadeToNextStop(newStops, index);
+                setStops(newStops);
+            };
+
+            const toggleExpand = (index) => {
+                const newStops = [...stops];
+                newStops[index].isExpanded = !newStops[index].isExpanded;
+                setStops(newStops);
+            };
+
+            const addStop = () => {
+                if (stops.length < 8) {
+                    const lastStop = stops[stops.length - 1];
+                    let newStart = '';
+                    let newEnd = '';
+                    let newAction = 'delivery';
+
+                    if (lastStop) {
+                        newAction = lastStop.action === 'pickup' ? 'delivery' : 'pickup';
+                    }
+
+                    if (lastStop && lastStop.windowEnd) {
+                        newStart = lastStop.windowEnd;
+                        const start = new Date(newStart);
+                        const end = new Date(start.getTime() + 2 * 3600000); 
+                        const tzoffset = end.getTimezoneOffset() * 60000;
+                        newEnd = (new Date(end.getTime() - tzoffset)).toISOString().slice(0, 16);
+                    }
+
+                    setStops([...stops, { 
+                        id: Date.now(), location: '', lat: null, lon: null, resolvedLocation: '', action: newAction,
+                        dockTime: 2, scheduleType: 'window', windowStart: newStart, windowEnd: newEnd, 
+                        autoSnapWindow: true, apptTime: newStart, breakDuration: 0, breakPlacement: 'before_driving', isExpanded: true 
+                    }]);
+                }
+            };
+
+            const removeStop = (index) => {
+                setStops(stops.filter((_, i) => i !== index));
+            };
+
+            const downloadItinerary = () => {
+                let content = "=========================================\n";
+                content += "          HOS PLANNER TRIP ITINERARY     \n";
+                content += "=========================================\n\n";
+                content += `Shift Start: ${formatTimeStr(startTime)}\n\n`;
+
+                timeline.forEach(e => {
+                    if (e.startTime && e.endTime) {
+                        const sDay = getDayDateStr(e.startTime);
+                        const eDay = getDayDateStr(e.endTime);
+                        if (sDay === eDay) {
+                            content += `[${sDay}, ${getTimeStr(e.startTime)} -> ${getTimeStr(e.endTime)}] `;
+                        } else {
+                            content += `[${sDay}, ${getTimeStr(e.startTime)} -> ${eDay}, ${getTimeStr(e.endTime)}] `;
+                        }
+                    } else {
+                        const tDate = e.time || e.startTime;
+                        content += `[${formatTimeStr(tDate)}] `;
+                    }
+                    
+                    if (e.type === 'transit_chunk') content += `DRIVE: ${e.name} (${e.hours.toFixed(1)}h / ${e.miles.toFixed(0)} mi)\n`;
+                    else if (e.type === 'arrive') content += `ARRIVE: Stop ${e.stopIndex + 1} - ${e.location}\n`;
+                    else if (e.type === 'wait') content += `WAIT: ${e.msg}\n`;
+                    else if (e.type === 'dock') content += `DOCK: ${e.msg}\n`;
+                    else if (e.type === 'break') content += `BREAK: ${e.msg}\n`;
+                    else if (e.type === 'break_end') content += `UPDATE: ${e.msg}\n`;
+                    else if (e.type === 'violation') content += `VIOLATION: ${e.msg}\n`;
+                    
+                    if (e.clocks) {
+                        content += `          └─ Clocks Remaining -> Drive: ${e.clocks.d11.toFixed(1)}h | Shift: ${e.clocks.s14.toFixed(1)}h | Cycle: ${e.clocks.c70.toFixed(1)}h\n`;
+                    }
+                });
+
+                content += "\n=========================================\n";
+                content += "Generated by HOS Planner\n";
+
+                const payload = JSON.stringify({ startTime, initialClocks, stops });
+                content += `\n\n--- HOS_PLANNER_DATA ---\n${payload}\n`;
+
+                const blob = new Blob([content], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Trip_Itinerary_${Date.now()}.txt`;
+                a.click();
+            };
+
+            const handleImport = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (evt) => {
+                    const text = evt.target.result;
+                    const marker = "--- HOS_PLANNER_DATA ---";
+                    if (text.includes(marker)) {
+                        try {
+                            const jsonStr = text.split(marker)[1].trim();
+                            const data = JSON.parse(jsonStr);
+                            
+                            if (data.stops) {
+                                const migratedStops = data.stops.map(s => ({
+                                    ...s,
+                                    breakDuration: s.breakDuration !== undefined ? s.breakDuration : (s.breakAfter || 0),
+                                    breakPlacement: s.breakPlacement || 'before_driving'
+                                }));
+                                setStops(migratedStops);
+                            }
+                            if (data.startTime) setStartTime(data.startTime);
+                            if (data.initialClocks) setInitialClocks(data.initialClocks);
+                            alert("Run data imported successfully!");
+                        } catch (err) {
+                            alert("Failed to parse import file. The file may be corrupted.");
+                        }
+                    } else {
+                        alert("Invalid file format. No matching HOS Planner data found in this file.");
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = null; 
+            };
+
+            const isLate = (stopData) => {
+                if (!stopData.calculated?.arrival) return false;
+                
+                if (stopData.scheduleType === 'exact' && stopData.apptTime) {
+                    return new Date(stopData.apptTime) < stopData.calculated.arrival;
+                } else if (stopData.scheduleType === 'window' && stopData.windowEnd) {
+                    return new Date(stopData.windowEnd) < stopData.calculated.arrival;
+                }
+                return false;
+            };
+
+            return (
+                <div className="min-h-screen bg-gray-100 flex flex-col md:flex-row font-sans">
+                    
+                    {/* Left Panel - Planner Inputs */}
+                    <div className="w-full md:w-1/3 xl:w-[32%] bg-white border-r border-gray-200 shadow-lg z-10 flex flex-col h-screen relative">
+                        
+                        {/* Header */}
+                        <div className="p-4 bg-blue-700 text-white shadow-md flex justify-between items-center z-20">
+                            <div>
+                                <h1 className="text-xl font-bold flex items-center"><Truck className="mr-2" /> HOS Planner</h1>
+                                <p className="text-blue-100 text-xs mt-1">Stand 14/11/70 & Split Sleeper Optimizer</p>
+                            </div>
+                            <div className="flex gap-2">
+                                {/* Import File Input (Hidden) and Label */}
+                                <input type="file" id="importRun" accept=".txt" className="hidden" onChange={handleImport} />
+                                <label htmlFor="importRun" className="bg-blue-800 hover:bg-blue-900 p-2 rounded text-white flex items-center transition-colors cursor-pointer" title="Import Run File">
+                                    <Upload className="w-4 h-4" />
+                                </label>
+                                <button onClick={downloadItinerary} className="bg-blue-800 hover:bg-blue-900 p-2 rounded text-white flex items-center transition-colors" title="Download & Export Run">
+                                    <Download className="w-4 h-4" />
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div className="flex-1 overflow-y-auto p-4 pb-24">
+                            {/* Global Shift Settings - Always Visible */}
+                            <div className="bg-gray-50 p-3 rounded-lg border border-gray-200 mb-5 shadow-sm">
+                                <div className="flex justify-between items-center mb-2 border-b border-gray-200 pb-2">
+                                    <h3 className="text-sm font-bold text-gray-800 flex items-center">
+                                        <Clock className="w-4 h-4 mr-1 text-blue-600"/> Shift Start Settings
+                                    </h3>
+                                    <button 
+                                        onClick={() => setAutoOptimize(!autoOptimize)} 
+                                        className={`text-[10px] font-bold px-2 py-1 rounded flex items-center transition-colors ${autoOptimize ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-500'}`}
+                                    >
+                                        <Zap className="w-3 h-3 mr-1" /> {autoOptimize ? 'Auto-Splits ON' : 'Auto-Splits OFF'}
+                                    </button>
+                                </div>
+                                <div className="mb-3">
+                                    <label className="block text-xs text-gray-500 mb-1 font-medium">Start Date & Time</label>
+                                    <input 
+                                        type="datetime-local" 
+                                        className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm bg-white focus:outline-blue-500 focus:border-blue-500 transition-colors"
+                                        value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex gap-2">
+                                    <div className="flex-1">
+                                        <label className="block text-[10px] text-gray-500 mb-1 font-medium uppercase tracking-wider">Drive (11h)</label>
+                                        <input type="number" className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-blue-500 focus:border-blue-500" value={initialClocks.d11} onChange={e=>setInitialClocks({...initialClocks, d11: parseFloat(e.target.value)})} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-[10px] text-gray-500 mb-1 font-medium uppercase tracking-wider">Shift (14h)</label>
+                                        <input type="number" className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-blue-500 focus:border-blue-500" value={initialClocks.s14} onChange={e=>setInitialClocks({...initialClocks, s14: parseFloat(e.target.value)})} />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-[10px] text-gray-500 mb-1 font-medium uppercase tracking-wider">Cycle (70h)</label>
+                                        <input type="number" className="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:outline-blue-500 focus:border-blue-500" value={initialClocks.c70} onChange={e=>setInitialClocks({...initialClocks, c70: parseFloat(e.target.value)})} />
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Stops List */}
+                            <div className="space-y-0">
+                                {stops.map((stop, i) => (
+                                    <React.Fragment key={stop.id}>
+                                        <div id={`stop-card-${i}`}>
+                                            {!stop.isExpanded ? (
+                                                // COMPRESSED STOP VIEW
+                                                <div 
+                                                    className={`bg-white p-3 rounded-lg shadow-sm border cursor-pointer hover:border-blue-400 transition-colors flex justify-between items-center ${calculatedStops[i]?.calculated?.s14 < 0 || calculatedStops[i]?.calculated?.d11 < 0 ? 'border-red-300 bg-red-50' : 'border-gray-200'}`}
+                                                    onClick={() => toggleExpand(i)}
+                                                >
+                                                    <div className="flex-1 truncate pr-2">
+                                                        <h4 className="font-bold text-gray-800 flex items-center text-sm truncate">
+                                                            <div className="bg-blue-600 text-white rounded-full w-5 h-5 flex flex-shrink-0 items-center justify-center text-xs mr-2">{i+1}</div>
+                                                            <span className="truncate">{stop.resolvedLocation || stop.location || 'New Location'}</span>
+                                                        </h4>
+                                                        
+                                                        {stop.scheduleType === 'exact' && stop.apptTime && (
+                                                            <div className="text-[11px] text-gray-500 mt-1 pl-7 font-mono flex items-center text-blue-800">
+                                                                Appt: {formatTimeStr(stop.apptTime)}
+                                                                <span className="ml-2 text-gray-400">({stop.action})</span>
+                                                            </div>
+                                                        )}
+                                                        
+                                                        {stop.scheduleType === 'window' && stop.windowStart && (
+                                                            <div className="text-[11px] text-gray-500 mt-1 pl-7 font-mono flex items-center">
+                                                                Win: {formatTimeStr(stop.windowStart)} 
+                                                                <span className="mx-1">→</span> 
+                                                                {stop.windowEnd ? formatTimeStr(stop.windowEnd) : '...'}
+                                                                <span className="ml-2 text-gray-400">({stop.action})</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <div className="flex flex-col items-end">
+                                                        <button className="text-gray-400 hover:text-blue-600 p-1"><Edit3 className="w-4 h-4"/></button>
+                                                        {calculatedStops[i]?.calculated && (
+                                                            <span className={`text-[10px] mt-1 font-bold ${isLate(calculatedStops[i]) ? 'text-red-600' : 'text-green-600'}`}>
+                                                                ETA: {formatTimeStr(calculatedStops[i].calculated.arrival)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                // EXPANDED STOP VIEW
+                                                <div className={`bg-white p-4 rounded-lg shadow border relative transition-colors ${calculatedStops[i]?.calculated?.s14 < 0 || calculatedStops[i]?.calculated?.d11 < 0 ? 'border-red-400' : 'border-blue-300 ring-1 ring-blue-100'}`}>
+                                                    <div className="absolute top-3 right-3 flex gap-2">
+                                                        <button onClick={() => removeStop(i)} className="text-gray-400 hover:text-red-500 transition-colors bg-gray-50 p-1.5 rounded-md"><Trash2 className="w-4 h-4"/></button>
+                                                    </div>
+                                                    
+                                                    <h4 className="font-bold text-gray-800 mb-4 flex items-center text-lg">
+                                                        <div className="bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs mr-2 shadow-sm">{i+1}</div>
+                                                        Stop Details
+                                                    </h4>
+                                                    
+                                                    <div className="mb-4">
+                                                        <label className="block text-xs font-bold text-gray-700 mb-1">City, State (Only Cities Accepted)</label>
+                                                        <div className="flex shadow-sm rounded">
+                                                            <input 
+                                                                className="flex-1 border-y border-l border-gray-300 rounded-l px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                                                                placeholder="e.g. Dallas, TX"
+                                                                value={stop.location}
+                                                                onChange={(e) => {
+                                                                    const newStops = [...stops];
+                                                                    newStops[i].location = e.target.value;
+                                                                    setStops(newStops);
+                                                                }}
+                                                                onKeyDown={(e) => e.key === 'Enter' && handleGeocode(i)}
+                                                            />
+                                                            <button 
+                                                                className="bg-blue-600 border border-blue-600 text-white px-4 py-2 rounded-r text-sm hover:bg-blue-700 font-bold transition-colors"
+                                                                onClick={() => handleGeocode(i)}
+                                                                disabled={stop.isSearching}
+                                                            >
+                                                                {stop.isSearching ? '...' : 'Set Geo'}
+                                                            </button>
+                                                        </div>
+                                                        {stop.resolvedLocation && <p className="text-xs text-green-700 mt-1.5 font-medium flex items-center"><MapPin className="w-3 h-3 mr-1"/> {stop.resolvedLocation}</p>}
+                                                    </div>
+
+                                                    <div className="mb-4 flex gap-3">
+                                                        <div className="flex-1">
+                                                            <label className="block text-xs font-bold text-gray-700 mb-1">Stop Action</label>
+                                                            <select 
+                                                                className="w-full border border-gray-300 rounded px-2 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white shadow-sm"
+                                                                value={stop.action || 'delivery'}
+                                                                onChange={(e) => {
+                                                                    const newStops = [...stops];
+                                                                    newStops[i].action = e.target.value;
+                                                                    setStops(newStops);
+                                                                }}
+                                                            >
+                                                                <option value="pickup">Pickup (Load)</option>
+                                                                <option value="delivery">Delivery (Empty)</option>
+                                                                <option value="both">Both (Maintain)</option>
+                                                            </select>
+                                                        </div>
+                                                        <div className="flex-1">
+                                                            <label className="block text-xs font-bold text-gray-700 mb-1">Dock Time (Hrs)</label>
+                                                            <input 
+                                                                type="number" step="0.5" min="0"
+                                                                className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white shadow-sm"
+                                                                value={stop.dockTime}
+                                                                onChange={(e) => handleDockTimeChange(i, e.target.value)}
+                                                            />
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="mb-4 bg-gray-50 p-3 border border-gray-200 rounded shadow-inner">
+                                                        <div className="flex justify-between items-center mb-3 pb-2 border-b border-gray-200">
+                                                            <label className="block text-xs font-bold text-gray-800">Scheduling Method</label>
+                                                            <div className="flex bg-gray-200 rounded p-1 shadow-inner">
+                                                                <button 
+                                                                    onClick={() => { const s=[...stops]; s[i].scheduleType='window'; setStops(s); }} 
+                                                                    className={`px-3 py-1 text-[11px] rounded transition-colors ${stop.scheduleType === 'window' ? 'bg-white shadow-sm font-bold text-blue-700' : 'text-gray-600 hover:text-gray-800'}`}
+                                                                >
+                                                                    Time Window
+                                                                </button>
+                                                                <button 
+                                                                    onClick={() => { const s=[...stops]; s[i].scheduleType='exact'; setStops(s); }} 
+                                                                    className={`px-3 py-1 text-[11px] rounded transition-colors ${stop.scheduleType === 'exact' ? 'bg-white shadow-sm font-bold text-blue-700' : 'text-gray-600 hover:text-gray-800'}`}
+                                                                >
+                                                                    Exact Appt
+                                                                </button>
+                                                            </div>
+                                                        </div>
+
+                                                        {stop.scheduleType === 'exact' ? (
+                                                            <div className="flex gap-2 items-center mb-1">
+                                                                <span className="text-xs w-20 text-gray-600 font-medium text-right">Appt Time:</span>
+                                                                <input 
+                                                                    type="datetime-local" 
+                                                                    className="flex-1 border border-blue-300 rounded px-2 py-1.5 text-sm focus:outline-blue-500 bg-blue-50"
+                                                                    value={stop.apptTime || ''}
+                                                                    onChange={(e) => handleApptTimeChange(i, e.target.value)}
+                                                                />
+                                                            </div>
+                                                        ) : (
+                                                            <>
+                                                                <div className="flex gap-2 items-center mb-2">
+                                                                    <span className="text-xs w-12 text-gray-600 font-medium text-right">Start:</span>
+                                                                    <input 
+                                                                        type="datetime-local" 
+                                                                        className="flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-blue-500 bg-white"
+                                                                        value={stop.windowStart || ''}
+                                                                        onChange={(e) => handleWindowStartChange(i, e.target.value)}
+                                                                    />
+                                                                </div>
+                                                                <div className="flex gap-2 items-center mb-2">
+                                                                    <span className="text-xs w-12 text-gray-600 font-medium text-right">End:</span>
+                                                                    <input 
+                                                                        type="datetime-local" 
+                                                                        className="flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-blue-500 bg-white"
+                                                                        value={stop.windowEnd || ''}
+                                                                        onChange={(e) => handleWindowEndChange(i, e.target.value)}
+                                                                    />
+                                                                </div>
+                                                                <div className="flex items-center ml-14 mt-1">
+                                                                    <input 
+                                                                        type="checkbox" 
+                                                                        id={`snap-${i}`} 
+                                                                        checked={stop.autoSnapWindow} 
+                                                                        onChange={(e) => { 
+                                                                            const s=[...stops]; 
+                                                                            s[i].autoSnapWindow = e.target.checked; 
+                                                                            setStops(s); 
+                                                                        }} 
+                                                                        className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                                                                    />
+                                                                    <label htmlFor={`snap-${i}`} className="text-[10px] text-gray-600 ml-1.5 cursor-pointer font-medium hover:text-gray-800 transition-colors">
+                                                                        Auto-snap End Time to Start + Dock Hours
+                                                                    </label>
+                                                                </div>
+                                                            </>
+                                                        )}
+                                                    </div>
+
+                                                    {/* Set / Collapse Button */}
+                                                    <button 
+                                                        onClick={() => toggleExpand(i)}
+                                                        className="w-full mt-2 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 font-bold py-2 rounded shadow-sm flex items-center justify-center transition-colors text-sm"
+                                                    >
+                                                        Set Location & Collapse <ChevronDown className="w-4 h-4 ml-1"/>
+                                                    </button>
+
+                                                    {/* Live Calculations display if previously run */}
+                                                    {calculatedStops[i]?.calculated && (
+                                                        <div className={`mt-3 p-3 rounded-lg text-sm shadow-inner ${calculatedStops[i].calculated.s14 < 0 || calculatedStops[i].calculated.d11 < 0 ? 'bg-red-50 border border-red-200' : 'bg-blue-50 border border-blue-200'}`}>
+                                                            <div className="flex justify-between items-center mb-1">
+                                                                <span className="font-bold text-gray-700 text-xs">Earliest ETA:</span>
+                                                                <span className={`text-xs ${isLate(calculatedStops[i]) ? 'text-red-600 font-bold' : 'text-gray-900 font-bold'}`}>
+                                                                    {formatTimeStr(calculatedStops[i].calculated.arrival)}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex justify-between items-center mb-2">
+                                                                <span className="font-bold text-gray-700 text-xs">Departure:</span>
+                                                                <span className="text-gray-900 text-xs font-bold">{formatTimeStr(calculatedStops[i].calculated.departure)}</span>
+                                                            </div>
+                                                            
+                                                            <div className="border-t border-blue-200/50 pt-2 mt-2 flex justify-between text-[11px] text-gray-600 font-mono font-bold bg-white px-2 py-1 rounded border">
+                                                                <span className={calculatedStops[i].calculated.d11 < 2 ? 'text-red-600' : ''}>D:{calculatedStops[i].calculated.d11.toFixed(1)}</span>
+                                                                <span className={calculatedStops[i].calculated.s14 < 2 ? 'text-red-600' : ''}>S:{calculatedStops[i].calculated.s14.toFixed(1)}</span>
+                                                                <span>C:{calculatedStops[i].calculated.c70.toFixed(1)}</span>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* BREAK MODULE PLACED BETWEEN STOPS visually linking them together */}
+                                        <div className="flex flex-col items-center">
+                                            <div className="w-0.5 h-3 bg-gray-300"></div>
+                                            <div className="bg-gray-50 border border-gray-200 rounded-md p-2 flex flex-wrap items-center justify-center gap-2 shadow-sm w-[94%] relative">
+                                                <span className="text-[10px] font-bold text-gray-600 uppercase flex items-center">
+                                                    <Clock className="w-3 h-3 mr-1 text-blue-500"/> Break After Stop {i+1}
+                                                </span>
+                                                <select 
+                                                    className="w-20 border border-gray-300 rounded px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white text-center"
+                                                    value={stop.breakDuration || 0}
+                                                    onChange={(e) => {
+                                                        const s = [...stops];
+                                                        s[i].breakDuration = parseFloat(e.target.value) || 0;
+                                                        setStops(s);
+                                                    }}
+                                                >
+                                                    <option value="0">0</option>
+                                                    <option value="2">2</option>
+                                                    <option value="3">3</option>
+                                                    <option value="7">7</option>
+                                                    <option value="8">8</option>
+                                                    <option value="10">10</option>
+                                                    <option value="34">34</option>
+                                                </select>
+                                                <span className="text-[10px] text-gray-500 font-medium">hrs</span>
+
+                                                {/* Dropdown only appears if they've inputted a break duration */}
+                                                {stop.breakDuration > 0 && i < stops.length - 1 && (
+                                                    <select 
+                                                        className="flex-1 min-w-[120px] max-w-[180px] border border-gray-300 rounded px-2 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-blue-500 bg-white text-gray-700"
+                                                        value={stop.breakPlacement || 'before_driving'}
+                                                        onChange={(e) => {
+                                                            const s = [...stops];
+                                                            s[i].breakPlacement = e.target.value;
+                                                            setStops(s);
+                                                        }}
+                                                    >
+                                                        <option value="before_driving">Before Transit</option>
+                                                        <option value="after_driving">After Transit (At Dest)</option>
+                                                    </select>
+                                                )}
+                                                {stop.breakDuration > 0 && i === stops.length - 1 && (
+                                                    <span className="text-[10px] italic text-gray-400">(Final Break)</span>
+                                                )}
+                                            </div>
+                                            {i < stops.length - 1 && <div className="w-0.5 h-3 bg-gray-300"></div>}
+                                        </div>
+                                    </React.Fragment>
+                                ))}
+                            </div>
+
+                            {stops.length < 8 && (
+                                <button 
+                                    onClick={addStop}
+                                    className="w-full mt-4 py-3 border-2 border-dashed border-gray-300 bg-white rounded-lg text-gray-500 hover:border-blue-500 hover:text-blue-600 hover:bg-blue-50 flex items-center justify-center font-bold transition-all shadow-sm"
+                                >
+                                    <Plus className="w-5 h-5 mr-1" /> Add Another Stop
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Fixed Run Button at the bottom of the left panel */}
+                        <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-20">
+                            <button 
+                                disabled={isRouting}
+                                onClick={runHOSCalculation}
+                                className={`w-full text-white font-bold py-3.5 px-4 rounded-lg shadow-md flex justify-center items-center text-lg transition-transform ${isRouting ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700 active:scale-[0.98]'}`}
+                            >
+                                {isRouting ? 'Calculating Route Data...' : <><Play className="w-5 h-5 mr-2 fill-current" /> Run HOS Plan</>}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Right Panel - Map & Log */}
+                    <div className="w-full md:w-2/3 xl:w-[68%] flex flex-col h-screen overflow-hidden p-4 bg-gray-100 gap-4">
+                        
+                        {/* Map Display */}
+                        <div className="w-full h-[35%] bg-white rounded-xl shadow-md border border-gray-200 relative z-0 overflow-hidden flex-shrink-0">
+                            <div id="map" ref={mapRef} className="absolute inset-0 z-0"></div>
+                        </div>
+
+                        {/* HOS Timeline Log */}
+                        <div className="w-full h-[65%] bg-white rounded-xl shadow-md border border-gray-200 overflow-y-auto flex flex-col relative">
+                            <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between sticky top-0 z-10 shadow-sm">
+                                <h3 className="text-lg font-bold text-gray-800 flex items-center">
+                                    <Clock className="w-5 h-5 mr-2 text-blue-600" />
+                                    Live Shift Log & HOS Events
+                                </h3>
+                            </div>
+                            
+                            <div className="p-4 space-y-2">
+                                {/* TRIP SUMMARY PANEL */}
+                                {tripSummary && (
+                                    <div className="mb-6 bg-white border border-blue-200 rounded-lg shadow-sm overflow-hidden">
+                                        <div className="bg-blue-50 px-4 py-2 border-b border-blue-200 flex items-center">
+                                            <Info className="w-4 h-4 text-blue-700 mr-2" />
+                                            <h4 className="font-bold text-blue-900 text-sm">Trip Summary Overview</h4>
+                                        </div>
+                                        <div className="p-4">
+                                            <div className="mb-4 bg-gray-50 p-3 rounded border border-gray-200">
+                                                <h5 className="text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">Dock Sequence</h5>
+                                                <ul className="text-sm text-gray-800 space-y-1.5">
+                                                    {tripSummary.docks.map((d, idx) => (
+                                                        <li key={idx} className="flex items-center">
+                                                            <span className="w-5 h-5 bg-blue-100 text-blue-800 rounded-full flex items-center justify-center text-xs font-bold mr-2">{idx + 1}</span>
+                                                            <strong>{d.location}</strong> 
+                                                            <span className="mx-2 text-gray-400">-</span> 
+                                                            <span className="capitalize">{d.action} ({d.dockTime} hrs)</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                            <p className="text-sm text-gray-700 leading-relaxed font-medium">
+                                                {tripSummary.narrative}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {timeline.length === 0 ? (
+                                    <div className="flex flex-col items-center justify-center h-full mt-10 text-gray-400">
+                                        <Play className="w-16 h-16 mb-4 opacity-20" />
+                                        <p className="text-xl font-medium">Ready to Calculate</p>
+                                        <p className="text-base mt-2">Configure your stops on the left and click <b>Run HOS Plan</b>.</p>
+                                    </div>
+                                ) : (
+                                    timeline.map((event, i) => {
+                                        const startD = event.startTime || event.time;
+                                        const endD = event.endTime;
+                                        const isSameDay = endD && getDayDateStr(startD) === getDayDateStr(endD);
+
+                                        let timelineDotClass = 'bg-blue-500';
+                                        if (event.type === 'violation') timelineDotClass = 'bg-red-500';
+                                        else if (event.type === 'break' || event.type === 'break_end') {
+                                            timelineDotClass = event.isManual ? 'bg-purple-500' : 'bg-orange-500';
+                                        }
+
+                                        return (
+                                            <div 
+                                                key={i} 
+                                                id={event.type === 'arrive' ? `timeline-stop-${event.stopIndex}` : undefined}
+                                                className="flex text-sm group mb-3 transition-colors duration-500 rounded-lg cursor-pointer"
+                                                onClick={() => handleTimelineClick(event)}
+                                                title="Click to zoom to location on map"
+                                            >
+                                                <div className="w-36 text-right pr-4 font-mono flex-shrink-0 pt-2 border-r-2 border-blue-100 group-hover:border-blue-400 transition-colors">
+                                                    <div className="flex flex-col items-end leading-tight text-gray-800">
+                                                        <span className="font-semibold text-gray-600 mb-0.5 text-[11px] uppercase tracking-wide">{getDayDateStr(startD)}</span>
+                                                        <span className="font-bold text-gray-900 text-[13px] sm:text-sm">{getTimeStr(startD)}</span>
+                                                        {endD && (
+                                                            <span className="font-bold text-gray-900 text-[13px] sm:text-sm mt-0.5 whitespace-nowrap">
+                                                                to {isSameDay ? getTimeStr(endD) : `${getDayDateStr(endD)} ${getTimeStr(endD)}`}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="relative flex-1 pl-5 pb-2 group-hover:bg-blue-50/30 transition-colors rounded-r-lg">
+                                                    {/* Timeline Node Dot */}
+                                                    <div className={`absolute -left-[5px] top-3 w-2.5 h-2.5 rounded-full ring-2 ring-white ${timelineDotClass}`}></div>
+                                                    
+                                                    <div className={`p-3 rounded-lg border shadow-sm ${event.type === 'violation' ? 'border-red-200 bg-red-50' : (event.type === 'arrive' || event.type === 'dock' || event.type === 'wait' ? 'border-gray-200 bg-white' : 'border-gray-100 bg-gray-50')} group-hover:border-blue-300 transition-colors`}>
+                                                        {event.type === 'transit_chunk' && <p className="font-bold text-gray-800 text-sm sm:text-base">🚛 {event.name} <span className="text-gray-500 font-normal ml-2">({event.hours.toFixed(1)}h / {event.miles.toFixed(0)} mi)</span></p>}
+                                                        {event.type === 'arrive' && <p className="font-bold text-blue-800 text-sm sm:text-base">📍 Arrive Stop {event.stopIndex + 1}: {event.location}</p>}
+                                                        
+                                                        {event.type === 'wait' && (
+                                                            <p className="text-orange-700 font-medium text-sm sm:text-base">
+                                                                ⏳ {event.baseMsg} (<span className={event.waitHours > 10 ? 'text-red-600 font-bold' : ''}>{event.waitHours.toFixed(1)}h</span>)
+                                                            </p>
+                                                        )}
+                                                        
+                                                        {event.type === 'dock' && <p className="text-green-700 font-medium text-sm sm:text-base">🏭 {event.msg}</p>}
+                                                        
+                                                        {event.type === 'break' && (
+                                                            <div className="flex flex-col">
+                                                                <p className={`${event.isManual ? 'text-purple-700' : 'text-orange-700'} font-bold text-sm sm:text-base`}>
+                                                                    🛏️ {event.waitHoursOpt !== undefined && event.waitHoursOpt !== null ? (
+                                                                        <>
+                                                                            Auto-Optimized <span className={event.waitHoursOpt > 10 ? 'text-red-600 font-bold' : ''}>{event.waitHoursOpt.toFixed(1)}h</span> Wait into {event.typeDesc} {event.suffix}
+                                                                        </>
+                                                                    ) : (
+                                                                        <>{event.baseMsg} {event.suffix}</>
+                                                                    )}
+                                                                </p>
+                                                                {event.causedLateness && (
+                                                                    <div className="mt-2 bg-red-50 border border-red-200 text-red-700 px-2 py-1.5 rounded flex items-start">
+                                                                        <AlertTriangle className="w-4 h-4 mr-1.5 flex-shrink-0 mt-0.5" />
+                                                                        <span className="text-xs font-bold leading-tight">WARNING: This manual break will cause the driver to arrive late for their next delivery!</span>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+                                                        
+                                                        {event.type === 'violation' && <p className="text-red-700 font-bold flex items-center text-sm sm:text-base"><AlertTriangle className="w-4 h-4 mr-1.5"/> {event.msg}</p>}
+                                                        {event.type === 'break_end' && <p className="text-green-600 font-bold text-sm sm:text-base">✅ {event.msg}</p>}
+                                                        
+                                                        {event.clocks && (
+                                                            <div className="text-xs sm:text-sm text-gray-700 mt-2 font-mono bg-gray-50 px-2.5 py-1.5 rounded-md border border-gray-200 inline-flex font-bold gap-3 shadow-inner">
+                                                                <span className={event.clocks.d11 < 2 ? 'text-red-600' : ''}>Drive: {event.clocks.d11.toFixed(1)}h</span>
+                                                                <span className="text-gray-300">|</span>
+                                                                <span className={event.clocks.s14 < 2 ? 'text-red-600' : ''}>Shift: {event.clocks.s14.toFixed(1)}h</span>
+                                                                <span className="text-gray-300">|</span>
+                                                                <span className={event.clocks.c70 < 2 ? 'text-red-600' : ''}>Cycle: {event.clocks.c70.toFixed(1)}h</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
